@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OncoRisk | Panel de Evaluación Farmacológica</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+        .glass-card { background: rgba(255, 255, 255, 0.8); backdrop-filter: blur(10px); border: 1px solid rgba(226, 232, 240, 0.8); }
+        .risk-high { background-color: #fef2f2; color: #991b1b; border: 1px solid #fee2e2; }
+        .risk-med { background-color: #fffbeb; color: #92400e; border: 1px solid #fef3c7; }
+        .risk-low { background-color: #f0fdf4; color: #166534; border: 1px solid #dcfce7; }
+        [x-cloak] { display: none !important; }
+    </style>
+</head>
+<body x-data="oncoApp()" x-init="init()">
+
+    <div class="min-h-screen flex">
+        <aside class="w-64 bg-slate-900 text-white flex-col hidden md:flex">
+            <div class="p-6">
+                <div class="flex items-center gap-2 text-emerald-400 mb-8">
+                    <i data-lucide="shield-check"></i>
+                    <span class="text-xl font-bold tracking-tight text-white">Onco<span class="text-emerald-400">Risk</span></span>
+                </div>
+                <nav class="space-y-4">
+                    <a href="#" @click="view = 'dashboard'" :class="view === 'dashboard' ? 'text-emerald-400 bg-slate-800' : 'text-slate-400 hover:text-white'" class="flex items-center gap-3 p-3 rounded-lg transition">
+                        <i data-lucide="layout-dashboard" class="w-5 h-5"></i> Dashboard
+                    </a>
+                    <a href="#" @click="view = 'patients'" :class="view === 'patients' ? 'text-emerald-400 bg-slate-800' : 'text-slate-400 hover:text-white'" class="flex items-center gap-3 p-3 rounded-lg transition">
+                        <i data-lucide="users" class="w-5 h-5"></i> Pacientes
+                    </a>
+                    <a href="#" @click="view = 'new'" :class="view === 'new' ? 'text-emerald-400 bg-slate-800' : 'text-slate-400 hover:text-white'" class="flex items-center gap-3 p-3 rounded-lg transition">
+                        <i data-lucide="plus-circle" class="w-5 h-5"></i> Nueva Evaluación
+                    </a>
+                </nav>
+            </div>
+            <div class="mt-auto p-6 border-t border-slate-800 text-xs text-slate-500">
+                v1.0.2 - Sistema de Soporte Clínico
+            </div>
+        </aside>
+
+        <main class="flex-1 flex flex-col h-screen overflow-y-auto">
+            <header class="h-16 glass-card px-8 flex items-center justify-between sticky top-0 z-10">
+                <h2 class="text-lg font-semibold text-slate-800" x-text="view === 'dashboard' ? 'Panel de Control' : (view === 'patients' ? 'Registro de Pacientes' : 'Nueva Evaluación de Riesgo')"></h2>
+                <div class="flex items-center gap-4">
+                    <span class="text-sm text-slate-500" x-text="currentDate"></span>
+                    <div class="w-8 h-8 rounded-full bg-emerald-500 flex items-center justify-center text-white text-xs font-bold italic">DR</div>
+                </div>
+            </header>
+
+            <div class="p-8">
+                
+                <template x-if="view === 'dashboard'">
+                    <div class="space-y-8">
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <div class="glass-card p-6 rounded-2xl">
+                                <p class="text-slate-500 text-sm font-medium">Total Evaluaciones</p>
+                                <h3 class="text-3xl font-bold text-slate-900 mt-1" x-text="patients.length"></h3>
+                            </div>
+                            <div class="glass-card p-6 rounded-2xl border-l-4 border-rose-500">
+                                <p class="text-slate-500 text-sm font-medium">Riesgo Crítico</p>
+                                <h3 class="text-3xl font-bold text-slate-900 mt-1" x-text="countHighRisk()"></h3>
+                            </div>
+                            <div class="glass-card p-6 rounded-2xl border-l-4 border-emerald-500">
+                                <p class="text-slate-500 text-sm font-medium">Seguimiento Estable</p>
+                                <h3 class="text-3xl font-bold text-slate-900 mt-1" x-text="countLowRisk()"></h3>
+                            </div>
+                        </div>
+
+                        <div class="glass-card rounded-2xl overflow-hidden">
+                            <div class="p-6 border-b border-slate-100 flex justify-between items-center">
+                                <h4 class="font-bold text-slate-800">Últimas Evaluaciones</h4>
+                                <button @click="view = 'new'" class="text-sm text-emerald-600 font-semibold hover:underline">+ Nueva</button>
+                            </div>
+                            <table class="w-full text-left">
+                                <thead class="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider">
+                                    <tr>
+                                        <th class="px-6 py-4">Paciente</th>
+                                        <th class="px-6 py-4">Tratamiento</th>
+                                        <th class="px-6 py-4">Nivel de Riesgo</th>
+                                        <th class="px-6 py-4">Acción</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100">
+                                    <template x-for="p in patients.slice(-5).reverse()" :key="p.id">
+                                        <tr class="hover:bg-slate-50 transition">
+                                            <td class="px-6 py-4 font-medium text-slate-900" x-text="p.name"></td>
+                                            <td class="px-6 py-4 text-slate-600 text-sm" x-text="p.treatment"></td>
+                                            <td class="px-6 py-4">
+                                                <span :class="getRiskClass(p.riskLevel)" class="px-3 py-1 rounded-full text-xs font-bold" x-text="p.riskLevel"></span>
+                                            </td>
+                                            <td class="px-6 py-4">
+                                                <button @click="deletePatient(p.id)" class="text-rose-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                                            </td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                            <template x-if="patients.length === 0">
+                                <div class="p-12 text-center text-slate-400">
+                                    No hay datos registrados actualmente.
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </template>
+
+                <template x-if="view === 'new'">
+                    <div class="max-w-2xl mx-auto">
+                        <div class="glass-card p-8 rounded-3xl shadow-xl">
+                            <div class="mb-8">
+                                <h3 class="text-2xl font-bold text-slate-900">Evaluación de Riesgo</h3>
+                                <p class="text-slate-500 text-sm">Introduzca los datos clínicos del paciente para calcular la probabilidad de interacciones farmacológicas.</p>
+                            </div>
+                            
+                            <form @submit.prevent="savePatient" class="space-y-6">
+                                <div class="grid grid-cols-2 gap-4">
+                                    <div class="space-y-2">
+                                        <label class="text-xs font-bold uppercase text-slate-400">Nombre del Paciente</label>
+                                        <input x-model="formData.name" type="text" required class="w-full p-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-emerald-500 outline-none transition" placeholder="Ej: Juan Pérez">
+                                    </div>
+                                    <div class="space-y-2">
+                                        <label class="text-xs font-bold uppercase text-slate-400">Edad</label>
+                                        <input x-model="formData.age" type="number" required class="w-full p-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-emerald-500 outline-none transition">
+                                    </div>
+                                </div>
+
+                                <div class="space-y-2">
+                                    <label class="text-xs font-bold uppercase text-slate-400">Diagnóstico Principal</label>
+                                    <select x-model="formData.diagnosis" class="w-full p-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-emerald-500 outline-none transition">
+                                        <option value="Carcinoma Pulmonar">Carcinoma Pulmonar</option>
+                                        <option value="Adenocarcinoma de Colon">Adenocarcinoma de Colon</option>
+                                        <option value="Cáncer de Mama HER2+">Cáncer de Mama HER2+</option>
+                                        <option value="Linfoma No Hodgkin">Linfoma No Hodgkin</option>
+                                    </select>
+                                </div>
+
+                                <div class="space-y-2">
+                                    <label class="text-xs font-bold uppercase text-slate-400">Fármaco Oncológico</label>
+                                    <select x-model="formData.treatment" class="w-full p-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-emerald-500 outline-none transition">
+                                        <option value="Cisplatino">Cisplatino</option>
+                                        <option value="Doxorrubicina">Doxorrubicina</option>
+                                        <option value="Pembrolizumab">Pembrolizumab</option>
+                                        <option value="Trastuzumab">Trastuzumab</option>
+                                    </select>
+                                </div>
+
+                                <div class="space-y-4 pt-4">
+                                    <label class="text-xs font-bold uppercase text-slate-400 block border-b pb-2">Comorbilidades Existentes</label>
+                                    <div class="grid grid-cols-2 gap-3">
+                                        <label class="flex items-center gap-2 text-sm text-slate-600 cursor-pointer">
+                                            <input type="checkbox" value="Insuficiencia Renal" x-model="formData.comorbidities" class="w-4 h-4 rounded text-emerald-500"> Insuficiencia Renal
+                                        </label>
+                                        <label class="flex items-center gap-2 text-sm text-slate-600 cursor-pointer">
+                                            <input type="checkbox" value="Cardiopatía Isquémica" x-model="formData.comorbidities" class="w-4 h-4 rounded text-emerald-500"> Cardiopatía Isquémica
+                                        </label>
+                                        <label class="flex items-center gap-2 text-sm text-slate-600 cursor-pointer">
+                                            <input type="checkbox" value="Diabetes Mellitus II" x-model="formData.comorbidities" class="w-4 h-4 rounded text-emerald-500"> Diabetes Mellitus II
+                                        </label>
+                                        <label class="flex items-center gap-2 text-sm text-slate-600 cursor-pointer">
+                                            <input type="checkbox" value="Hepatopatía" x-model="formData.comorbidities" class="w-4 h-4 rounded text-emerald-500"> Hepatopatía
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <button type="submit" class="w-full bg-slate-900 text-white p-4 rounded-xl font-bold hover:bg-slate-800 transition transform active:scale-95 shadow-lg flex items-center justify-center gap-2">
+                                    <i data-lucide="activity" class="w-5 h-5"></i> Calcular Riesgo y Guardar
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </template>
+
+                <template x-if="view === 'patients'">
+                    <div class="space-y-6">
+                        <div class="flex justify-between items-center">
+                            <h3 class="text-2xl font-bold text-slate-800">Base de Datos de Pacientes</h3>
+                            <div class="relative">
+                                <i data-lucide="search" class="w-4 h-4 absolute left-3 top-3 text-slate-400"></i>
+                                <input type="text" placeholder="Buscar paciente..." class="pl-10 pr-4 py-2 rounded-full border border-slate-200 outline-none focus:ring-2 focus:ring-emerald-500 w-64">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                            <template x-for="p in patients" :key="p.id">
+                                <div class="glass-card p-6 rounded-2xl relative group">
+                                    <div class="flex justify-between items-start mb-4">
+                                        <div>
+                                            <h4 class="font-bold text-slate-900 text-lg" x-text="p.name"></h4>
+                                            <p class="text-xs text-slate-400" x-text="'ID: #' + p.id.toString().slice(-5)"></p>
+                                        </div>
+                                        <span :class="getRiskClass(p.riskLevel)" class="px-3 py-1 rounded-full text-xs font-bold" x-text="p.riskLevel"></span>
+                                    </div>
+                                    <div class="space-y-2 mb-6">
+                                        <div class="flex items-center gap-2 text-sm text-slate-600">
+                                            <i data-lucide="stethoscope" class="w-4 h-4 text-slate-400"></i> <span x-text="p.diagnosis"></span>
+                                        </div>
+                                        <div class="flex items-center gap-2 text-sm text-slate-600">
+                                            <i data-lucide="pill" class="w-4 h-4 text-slate-400"></i> <span x-text="p.treatment"></span>
+                                        </div>
+                                    </div>
+                                    <div class="flex flex-wrap gap-1">
+                                        <template x-for="c in p.comorbidities">
+                                            <span class="bg-slate-100 text-slate-500 text-[10px] px-2 py-0.5 rounded" x-text="c"></span>
+                                        </template>
+                                    </div>
+                                    <button @click="deletePatient(p.id)" class="absolute top-4 right-4 opacity-0 group-hover:opacity-100 text-rose-300 hover:text-rose-600 transition">
+                                        <i data-lucide="x-circle" class="w-5 h-5"></i>
+                                    </button>
+                                </div>
+                            </template>
+                        </div>
+                        <template x-if="patients.length === 0">
+                            <div class="text-center py-20 glass-card rounded-3xl">
+                                <p class="text-slate-400">No hay registros clínicos en el sistema.</p>
+                            </div>
+                        </template>
+                    </div>
+                </template>
+
+            </div>
+        </main>
+    </div>
+
+    <script>
+        function oncoApp() {
+            return {
+                view: 'dashboard',
+                currentDate: new Date().toLocaleDateString('es-ES', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }),
+                patients: [],
+                formData: {
+                    name: '',
+                    age: '',
+                    diagnosis: 'Carcinoma Pulmonar',
+                    treatment: 'Cisplatino',
+                    comorbidities: []
+                },
+
+                init() {
+                    const saved = localStorage.getItem('onco_data');
+                    if (saved) {
+                        this.patients = JSON.parse(saved);
+                    }
+                    this.$nextTick(() => { lucide.createIcons(); });
+                    
+                    // Observar cambios en la vista para recargar iconos
+                    this.$watch('view', () => {
+                        this.$nextTick(() => { lucide.createIcons(); });
+                    });
+                },
+
+                countHighRisk() {
+                    return this.patients.filter(p => p.riskLevel === 'ALTO').length;
+                },
+
+                countLowRisk() {
+                    return this.patients.filter(p => p.riskLevel === 'BAJO').length;
+                },
+
+                getRiskClass(level) {
+                    if (level === 'ALTO') return 'risk-high';
+                    if (level === 'MEDIO') return 'risk-med';
+                    return 'risk-low';
+                },
+
+                calculateRisk() {
+                    let score = 0;
+                    // Lógica simulada de riesgo farmacológico
+                    if (this.formData.age > 65) score += 20;
+                    if (this.formData.comorbidities.length > 1) score += 40;
+                    if (this.formData.treatment === 'Cisplatino' && this.formData.comorbidities.includes('Insuficiencia Renal')) score += 50;
+                    if (this.formData.treatment === 'Doxorrubicina' && this.formData.comorbidities.includes('Cardiopatía Isquémica')) score += 50;
+
+                    if (score >= 60) return 'ALTO';
+                    if (score >= 30) return 'MEDIO';
+                    return 'BAJO';
+                },
+
+                savePatient() {
+                    const risk = this.calculateRisk();
+                    const newPatient = {
+                        id: Date.now(),
+                        ...this.formData,
+                        riskLevel: risk,
+                        date: new Date().toISOString()
+                    };
+
+                    this.patients.push(newPatient);
+                    localStorage.setItem('onco_data', JSON.stringify(this.patients));
+                    
+                    // Reset form y volver al dashboard
+                    this.formData = { name: '', age: '', diagnosis: 'Carcinoma Pulmonar', treatment: 'Cisplatino', comorbidities: [] };
+                    this.view = 'dashboard';
+                    
+                    // Notificación visual sencilla (consola para debug)
+                    console.log("Paciente guardado con éxito");
+                },
+
+                deletePatient(id) {
+                    if(confirm('¿Está seguro de eliminar este registro clínico?')) {
+                        this.patients = this.patients.filter(p => p.id !== id);
+                        localStorage.setItem('onco_data', JSON.stringify(this.patients));
+                    }
+                }
+            }
+        }
+    </script>
+</body>
+</html>
